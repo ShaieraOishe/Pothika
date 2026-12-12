@@ -3,11 +3,13 @@
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { EndMark, StartMark } from "@/components/ui/PathMark";
 import { inAnyArea } from "@/lib/areas";
-import type { Endpoint, PlannerPoint } from "@/lib/types";
+import { areaName, type LocationLabel } from "@/lib/places";
+import { pointKey, type Endpoint, type PlannerPoint } from "@/lib/types";
 
 type Props = {
   from: PlannerPoint | null;
   to: PlannerPoint | null;
+  labels: Record<string, LocationLabel>;
   open: Endpoint | null;
   locating: boolean;
   onToggle: (which: Endpoint) => void;
@@ -22,15 +24,26 @@ type Props = {
  * linked by a dotted path, the same marks used on the map.
  * Each field opens its choices inline rather than in a floating menu.
  */
-export function PlannerFields({ from, to, open, locating, onToggle, onUseLocation, onChooseOnMap, onClear, onSwap }: Props) {
-  const { t, digits } = useLanguage();
+export function PlannerFields({ from, to, labels, open, locating, onToggle, onUseLocation, onChooseOnMap, onClear, onSwap }: Props) {
+  const { t, digits, lang } = useLanguage();
   const points: Record<Endpoint, PlannerPoint | null> = { from, to };
 
-  const describe = (p: PlannerPoint) => ({
-    title: t(p.source === "gps" ? "point.gps" : "point.pin"),
-    detail: digits(`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`),
-    outside: !inAnyArea(p.lat, p.lng),
-  });
+  // Primary line: a street or neighbourhood name when one is known.
+  // Secondary line: how the point was set, then its coordinates.
+  const describe = (p: PlannerPoint) => {
+    const label = labels[pointKey(p)];
+    const source = t(p.source === "gps" ? "point.gps" : "point.pin");
+    const area = label?.area ? areaName(label.area, lang) : null;
+    const nearArea = area ? t("point.near").replace("{area}", area) : null;
+    const friendly = label?.street ?? nearArea;
+    return {
+      title: friendly ?? source,
+      detail: friendly ? source : null,
+      coords: digits(`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`),
+      near: label?.street ? nearArea : null,
+      outside: !inAnyArea(p.lat, p.lng),
+    };
+  };
 
   const row = (which: Endpoint) => {
     const p = points[which];
@@ -39,21 +52,21 @@ export function PlannerFields({ from, to, open, locating, onToggle, onUseLocatio
     const optionsId = `options-${which}`;
     return (
       <div className="relative">
-        {/* The dotted path joining the two marks runs through both rows. */}
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute left-[25px] w-0 border-l-2 border-dotted border-moss ${
-            which === "from" ? "bottom-0 top-[34px]" : "top-0 h-[34px]"
-          }`}
-        />
         <button
           type="button"
           onClick={() => onToggle(which)}
           aria-expanded={isOpen}
           aria-controls={optionsId}
-          className="flex min-h-[68px] w-full items-center gap-4 rounded-[14px] py-3 pl-4 pr-14 text-left transition-colors hover:bg-sage/50"
+          className="relative flex min-h-[72px] w-full items-center gap-4 rounded-[14px] py-3.5 pl-4 pr-14 text-left transition-colors hover:bg-sage/40"
         >
-          <span className="relative z-10 grid size-5 shrink-0 place-items-center bg-white">
+          {/* The dotted path joining the two marks, drawn from this mark toward the other. */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-[25px] w-0 border-l-2 border-dotted border-moss ${
+              which === "from" ? "bottom-0 top-1/2" : "top-0 h-1/2"
+            }`}
+          />
+          <span className="relative z-10 grid size-5 shrink-0 place-items-center">
             {which === "from" ? <StartMark /> : <EndMark />}
           </span>
           <span className="min-w-0 flex-1">
@@ -61,7 +74,11 @@ export function PlannerFields({ from, to, open, locating, onToggle, onUseLocatio
             {d ? (
               <>
                 <span className="block truncate text-[17px] leading-6 text-forest">{d.title}</span>
-                <span className="block text-[13px] leading-5 text-forest-soft tabular-nums">{d.detail}</span>
+                {d.near && <span className="block truncate text-[13px] leading-5 text-forest-soft">{d.near}</span>}
+                <span className="block truncate text-[12px] leading-5 text-forest-soft/80 tabular-nums">
+                  {d.detail && <span className="mr-2">{d.detail}</span>}
+                  {d.coords}
+                </span>
               </>
             ) : (
               <span className="block truncate text-[17px] leading-6 text-forest-soft/80">
@@ -72,7 +89,10 @@ export function PlannerFields({ from, to, open, locating, onToggle, onUseLocatio
           </span>
         </button>
 
-        <div id={optionsId} hidden={!isOpen} className="pb-2 pl-[52px] pr-4">
+        <div id={optionsId} hidden={!isOpen} className="relative pb-2 pl-[52px] pr-4">
+          {which === "from" && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[25px] w-0 border-l-2 border-dotted border-moss" />
+          )}
           <ul className="flex flex-col">
             {which === "from" && (
               <li>

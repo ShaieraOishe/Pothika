@@ -56,9 +56,10 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Quieten the colourful OSM basemap toward the ivory/sage palette. */
+/* Quieten the colourful OSM basemap. Only saturation is lowered (plus a
+   faint warm tint), so contrast, road hierarchy and labels stay as drawn. */
 .pothika-map .leaflet-tile-pane {
-  filter: grayscale(0.6) sepia(0.22) hue-rotate(55deg) saturate(0.75) contrast(0.92) brightness(1.04);
+  filter: saturate(0.35) sepia(0.12) brightness(1.02);
 }
 
 .pothika-map.is-picking {

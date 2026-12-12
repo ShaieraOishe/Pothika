@@ -7,3 +7,5 @@ export type PlannerPoint = {
 };
 
 export type Endpoint = "from" | "to";
+
+export const pointKey = (p: PlannerPoint) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;

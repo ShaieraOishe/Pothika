@@ -5,7 +5,8 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import Map from "@/components/map/Map";
 import { PlannerPanel } from "@/components/planner/PlannerPanel";
-import type { Endpoint, PlannerPoint } from "@/lib/types";
+import { describeLocation, type LocationLabel } from "@/lib/places";
+import { pointKey, type Endpoint, type PlannerPoint } from "@/lib/types";
 
 type Sheet = "peek" | "full";
 
@@ -23,6 +24,17 @@ export function PlannerApp() {
   const [locateFailed, setLocateFailed] = useState(false);
   const [showRoutes, setShowRoutes] = useState(false);
   const [sheet, setSheet] = useState<Sheet>("peek");
+  const [labels, setLabels] = useState<Record<string, LocationLabel>>({});
+
+  // Look up a friendly name for each point from bundled OSM data (on the device).
+  useEffect(() => {
+    for (const p of [from, to]) {
+      if (!p) continue;
+      const key = pointKey(p);
+      if (key in labels) continue;
+      describeLocation(p.lat, p.lng).then((label) => setLabels((cur) => ({ ...cur, [key]: label })));
+    }
+  }, [from, to, labels]);
 
   const setPoint = useCallback((which: Endpoint, p: PlannerPoint | null) => {
     (which === "from" ? setFrom : setTo)(p);
@@ -170,6 +182,7 @@ export function PlannerApp() {
             <PlannerPanel
               from={from}
               to={to}
+              labels={labels}
               open={open}
               locating={locating}
               locateFailed={locateFailed}

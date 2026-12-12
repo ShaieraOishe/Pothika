@@ -17,3 +17,10 @@ python -m dhaka_safe export-web --data data --out ../public/data/areas/<area>.js
 ```
 
 Note: `export-web` still defaults to the old path `web/data/area.json`, so always pass `--out`.
+
+## Neighbourhood names
+
+`scripts/fetch_places.py` downloads named OSM neighbourhoods (place=suburb, quarter,
+neighbourhood) around Dhaka from the Overpass API into `public/data/places.dhaka.json`.
+The app uses them to label a pinned point as "near <area>" on the device. Run from the
+repo root with `python3 pipeline/scripts/fetch_places.py` (standard library only).
