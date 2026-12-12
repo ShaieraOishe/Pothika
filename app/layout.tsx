@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { LanguageProvider } from "@/components/i18n/LanguageProvider";
 
 // Anek Bangla (SIL OFL), carried over from the prototype: public/fonts/anek-bangla.woff2
 const anekBangla = localFont({
   src: "../public/fonts/anek-bangla.woff2",
   variable: "--font-anek-bangla",
+  weight: "400 700",
   display: "swap",
 });
 
@@ -20,13 +22,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14213d",
+  themeColor: "#f7f5ef",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="bn" className={`${anekBangla.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <LanguageProvider>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }
