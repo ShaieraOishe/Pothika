@@ -4,8 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import Map from "@/components/map/Map";
+import type { MapRoutes } from "@/components/map/MapView";
 import { PlannerPanel } from "@/components/planner/PlannerPanel";
+import type { RouteState } from "@/components/planner/RouteOptions";
 import { describeLocation, type LocationLabel } from "@/lib/places";
+import { loadPilotGraph } from "@/lib/routing/load";
+import { isNight, planRoutes } from "@/lib/routing/plan";
 import { pointKey, type Endpoint, type PlannerPoint } from "@/lib/types";
 
 type Sheet = "peek" | "full";
@@ -22,7 +26,8 @@ export function PlannerApp() {
   const [picking, setPicking] = useState<Endpoint | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateFailed, setLocateFailed] = useState(false);
-  const [showRoutes, setShowRoutes] = useState(false);
+  const [routeState, setRouteState] = useState<RouteState>({ status: "idle" });
+  const searchId = useRef(0); // ignores results of a search the user has moved on from
   const [sheet, setSheet] = useState<Sheet>("peek");
   const [labels, setLabels] = useState<Record<string, LocationLabel>>({});
 
@@ -38,7 +43,8 @@ export function PlannerApp() {
 
   const setPoint = useCallback((which: Endpoint, p: PlannerPoint | null) => {
     (which === "from" ? setFrom : setTo)(p);
-    setShowRoutes(false);
+    searchId.current++;
+    setRouteState({ status: "idle" });
   }, []);
 
   const onToggle = (which: Endpoint) => {
@@ -72,13 +78,20 @@ export function PlannerApp() {
     setPicking(which);
   };
 
+  // Collapsing the sheet shows its top again.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const collapseSheet = useCallback(() => {
+    setSheet("peek");
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, []);
+
   const onPick = useCallback(
     (which: Endpoint, lat: number, lng: number) => {
       setPoint(which, { lat, lng, source: "pin" });
       setPicking(null);
-      setSheet("peek");
+      collapseSheet();
     },
-    [setPoint],
+    [setPoint, collapseSheet],
   );
 
   const onClear = (which: Endpoint) => {
@@ -89,21 +102,33 @@ export function PlannerApp() {
   const onSwap = () => {
     setFrom(to);
     setTo(from);
-    setShowRoutes(false);
+    searchId.current++;
+    setRouteState({ status: "idle" });
   };
 
+  // Routing runs in the browser on the pilot street network.
   const onFind = () => {
     if (!from || !to) return;
     setOpen(null);
-    setShowRoutes(true);
-    setSheet("full");
+    // On phones the sheet stays at its middle height so the map shows the routes above it.
+    setSheet("peek");
+    const id = ++searchId.current;
+    setRouteState({ status: "loading" });
+    loadPilotGraph()
+      .then((g) => {
+        if (id !== searchId.current) return;
+        const plan = planRoutes(g, from, to, isNight(new Date()));
+        setRouteState({ status: "done", plan, selected: 0 });
+      })
+      .catch(() => {
+        if (id === searchId.current) setRouteState({ status: "failed" });
+      });
   };
 
-  // When the sheet drops back to its peek height, show its top again.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (sheet === "peek") scrollRef.current?.scrollTo({ top: 0 });
-  }, [sheet]);
+  const onSelectRoute = useCallback((index: number) => {
+    setRouteState((cur) => (cur.status === "done" ? { ...cur, selected: index } : cur));
+  }, []);
+
 
   // Swipe on the sheet handle: up expands, down collapses. A tap toggles.
   const dragStart = useRef<number | null>(null);
@@ -117,15 +142,26 @@ export function PlannerApp() {
     dragStart.current = null;
     swiped.current = Math.abs(dy) > 30;
     if (dy < -30) setSheet("full");
-    else if (dy > 30) setSheet("peek");
+    else if (dy > 30) collapseSheet();
   };
   const onHandleClick = () => {
     if (swiped.current) {
       swiped.current = false;
       return;
     }
-    setSheet((s) => (s === "full" ? "peek" : "full"));
+    if (sheet === "full") collapseSheet();
+    else setSheet("full");
   };
+
+  const mapRoutes = useMemo<MapRoutes | null>(() => {
+    if (routeState.status !== "done" || !routeState.plan.ok) return null;
+    const { plan, selected } = routeState;
+    return {
+      lines: plan.routes.map((r) => r.coords),
+      selected,
+      access: { from: plan.access.from.node, to: plan.access.to.node },
+    };
+  }, [routeState]);
 
   const mapLabels = useMemo(
     () => ({ map: t("map.label"), zoomIn: t("map.zoomIn"), zoomOut: t("map.zoomOut"), area: t("coverage.label") }),
@@ -141,7 +177,15 @@ export function PlannerApp() {
       <div className="relative min-h-0 flex-1 md:grid md:grid-cols-[minmax(380px,440px)_1fr]">
         {/* Map. Its own stacking context keeps Leaflet's z-indexes inside it. */}
         <div className="absolute inset-0 z-0 md:relative md:col-start-2 md:row-start-1">
-          <Map from={from} to={to} picking={picking} onPick={onPick} labels={mapLabels} />
+          <Map
+            from={from}
+            to={to}
+            picking={picking}
+            onPick={onPick}
+            labels={mapLabels}
+            routes={mapRoutes}
+            onSelectRoute={onSelectRoute}
+          />
 
           {picking && (
             <div className="pointer-events-none absolute inset-x-0 top-4 z-[1000] flex justify-center px-4">
@@ -186,7 +230,8 @@ export function PlannerApp() {
               open={open}
               locating={locating}
               locateFailed={locateFailed}
-              showRoutes={showRoutes}
+              routeState={routeState}
+              onSelectRoute={onSelectRoute}
               onToggle={onToggle}
               onUseLocation={onUseLocation}
               onChooseOnMap={onChooseOnMap}

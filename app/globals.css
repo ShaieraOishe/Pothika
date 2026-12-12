@@ -138,3 +138,7 @@ body {
 .leaflet-tooltip.pothika-area-label::before {
   display: none;
 }
+
+.pothika-map.has-routes .pothika-area-label {
+  display: none;
+}

@@ -28,6 +28,8 @@ type LanguageContextValue = {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: MessageKey) => string;
+  /** t() with {name} placeholders filled in; numbers in values get Bangla digits in Bangla. */
+  tf: (key: MessageKey, vars: Record<string, string | number>) => string;
   digits: (text: string) => string;
 };
 
@@ -54,6 +56,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       lang,
       setLang,
       t: (key) => dictionaries[lang][key],
+      tf: (key, vars) =>
+        dictionaries[lang][key].replace(/\{(\w+)\}/g, (m, name: string) =>
+          name in vars ? localizeDigits(String(vars[name]), lang) : m,
+        ),
       digits: (text) => localizeDigits(text, lang),
     }),
     [lang, setLang],

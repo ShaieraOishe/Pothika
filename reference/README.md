@@ -10,7 +10,7 @@ port passes the same tests.
 
 | Original path (v0-prototype) | Now | Port target |
 | --- | --- | --- |
-| `web/js/graph.js` | `reference/prototype/js/graph.js` | `lib/routing/graph.ts` |
+| `web/js/graph.js` | `reference/prototype/js/graph.js` | `lib/routing/graph.ts` (ported; `tests/routing` checks it gives the same paths as this file and matches the Python fixtures) |
 | `web/js/reports.js` | `reference/prototype/js/reports.js` | `lib/routing/reports.ts` |
 | `web/js/search.js` | `reference/prototype/js/search.js` | `lib/search.ts` |
 | `web/js/i18n.js` | `reference/prototype/js/i18n.js` | `lib/i18n/bn.ts`, `lib/i18n/en.ts` |

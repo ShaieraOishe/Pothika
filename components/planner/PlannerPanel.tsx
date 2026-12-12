@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { PlannerFields } from "./PlannerFields";
+import { RouteOptions, type RouteState } from "./RouteOptions";
 import type { LocationLabel } from "@/lib/places";
 import type { Endpoint, PlannerPoint } from "@/lib/types";
 
@@ -13,7 +14,8 @@ type Props = {
   open: Endpoint | null;
   locating: boolean;
   locateFailed: boolean;
-  showRoutes: boolean;
+  routeState: RouteState;
+  onSelectRoute: (index: number) => void;
   onToggle: (which: Endpoint) => void;
   onUseLocation: () => void;
   onChooseOnMap: (which: Endpoint) => void;
@@ -25,17 +27,18 @@ type Props = {
 /** Everything inside the side panel (desktop) or bottom sheet (mobile). */
 export function PlannerPanel(props: Props) {
   const { t } = useLanguage();
-  const { from, to, locateFailed, showRoutes, onFind } = props;
+  const { from, to, locateFailed, routeState, onSelectRoute, onFind } = props;
   const ready = Boolean(from && to);
   // The "choose both points" hint appears only after a press that could not run.
   const [nudged, setNudged] = useState(false);
   const find = () => (ready ? onFind() : setNudged(true));
 
-  // Bring the route options into view when they first appear.
-  const routesRef = useRef<HTMLElement>(null);
+  // Bring the route options into view when a search finishes.
+  const routesRef = useRef<HTMLDivElement>(null);
+  const status = routeState.status;
   useEffect(() => {
-    if (showRoutes) routesRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [showRoutes]);
+    if (status === "done" || status === "failed") routesRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [status]);
 
   return (
     <div className="flex flex-col gap-7 md:min-h-full">
@@ -69,18 +72,10 @@ export function PlannerPanel(props: Props) {
         )}
       </div>
 
-      {showRoutes && ready && (
-        <section
-          ref={routesRef}
-          aria-labelledby="routes-heading"
-          aria-live="polite"
-          className="flex items-baseline justify-between gap-4 rounded-[14px] bg-sage/60 px-4 py-3.5"
-        >
-          <h2 id="routes-heading" className="shrink-0 text-[15px] font-semibold">
-            {t("routes.heading")}
-          </h2>
-          <p className="text-right text-sm leading-6 text-forest-soft">{t("routes.pending")}</p>
-        </section>
+      {ready && routeState.status !== "idle" && (
+        <div ref={routesRef} className="scroll-mt-2">
+          <RouteOptions state={routeState} onSelect={onSelectRoute} />
+        </div>
       )}
 
       <div className="mt-auto flex flex-col gap-2 border-t border-forest/10 pt-4 text-sm leading-6 text-forest-soft">

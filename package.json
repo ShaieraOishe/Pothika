@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:engine": "node --test tests/engine/*.test.mjs"
+    "test:engine": "node --test tests/engine/*.test.mjs",
+    "test:routing": "node --experimental-strip-types --no-warnings --test tests/routing/*.test.ts",
+    "test": "npm run test:engine && npm run test:routing"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
