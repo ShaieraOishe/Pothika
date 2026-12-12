@@ -1,17 +1,15 @@
-// Run: node --test tests/web/
-// Checks that the browser engine (web/js/graph.js) agrees with the Python engine on real-scale data.
+// Run: npm run test:engine
+// Checks that the browser engine (reference/prototype/js/graph.js) agrees with the Python engine on real-scale data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as G from '../../web/js/graph.js';
-import * as R from '../../web/js/reports.js';
+import * as G from '../../reference/prototype/js/graph.js';
+import * as R from '../../reference/prototype/js/reports.js';
 
-import { existsSync } from 'node:fs';
-const dataPath = existsSync(new URL('../../web/data/area.pilot.json', import.meta.url))
-  ? '../../web/data/area.pilot.json'
-  : '../../web/data/area.json';
+// Real OSM pilot data (Bashundhara). The synthetic whole-Dhaka file was removed on purpose.
+const dataPath = '../../public/data/areas/bashundhara.json';
 const data = JSON.parse(readFileSync(new URL(dataPath, import.meta.url)));
-const ref = JSON.parse(readFileSync(new URL('./pyref.json', import.meta.url)));
+const ref = JSON.parse(readFileSync(new URL('./fixtures/pyref.json', import.meta.url)));
 const g = G.buildGraph(data);
 
 // pyref.json names nodes by an older numbering; re-find them by coordinates so the check survives re-exports of area.json.

@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildGraph, nearestNode } from '../../web/js/graph.js';
-import { norm, buildIndex, search } from '../../web/js/search.js';
+import { buildGraph, nearestNode } from '../../reference/prototype/js/graph.js';
+import { norm, buildIndex, search } from '../../reference/prototype/js/search.js';
 
-import { existsSync } from 'node:fs';
-const dataPath = existsSync(new URL('../../web/data/area.pilot.json', import.meta.url))
-  ? '../../web/data/area.pilot.json'
-  : '../../web/data/area.json';
+// Real OSM pilot data (Bashundhara). The synthetic whole-Dhaka file was removed on purpose.
+const dataPath = '../../public/data/areas/bashundhara.json';
 const g = buildGraph(JSON.parse(readFileSync(new URL(dataPath, import.meta.url))));
 const items = buildIndex(g);
 
